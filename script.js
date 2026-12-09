@@ -1,3 +1,5 @@
+function esc(v) { return String(v).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
 $(document).ready(function() {
     // Dummy data for articles
     const articles = [
@@ -113,6 +115,8 @@ $(document).ready(function() {
         }
     ];
 
+    window.NB = { articles: articles, filter: function (fn) { filteredArticles = fn ? articles.filter(fn) : articles; currentPage = 1; loadArticles(); } };
+
     let currentPage = 1;
     const articlesPerPage = 6;
     let filteredArticles = articles;
@@ -122,15 +126,22 @@ $(document).ready(function() {
         if (!append) container.empty();
         articlesToRender.forEach((article, index) => {
             const tagsHtml = article.tags ? article.tags.map(tag => `<span class="tag">${tag}</span>`).join('') : '';
+            const words = (article.content || '').split(/\s+/).length;
+            const mins = Math.max(2, Math.round(words / 40));
+            const saved = (JSON.parse(localStorage.getItem('nb_saved') || '[]')).indexOf(article.id) !== -1;
             const card = `
-                <div class="col-md-4 mb-4 article-card" style="animation-delay: ${index * 0.1}s">
+                <div class="col-md-6 col-lg-4 mb-4 article-card" style="animation-delay: ${index * 0.08}s">
                     <div class="card h-100">
-                        <img src="${article.image}" class="card-img-top" alt="${article.title}">
+                        <div class="card-media">
+                            <img src="${article.image}" class="card-img-top" alt="${article.title}" loading="lazy" decoding="async" onerror="this.onerror=null;this.classList.add('img-fallback');this.removeAttribute('src');">
+                            <span class="cat-badge cat-${article.category}">${article.category}</span>
+                            <button class="save-btn ${saved ? 'on' : ''}" data-id="${article.id}" aria-label="Save article" aria-pressed="${saved}"><i class="fa-${saved ? 'solid' : 'regular'} fa-bookmark"></i></button>
+                        </div>
                         <div class="card-body d-flex flex-column">
                             <h5 class="card-title">${article.title}</h5>
                             <p class="card-text">${article.excerpt}</p>
                             <div class="tags">${tagsHtml}</div>
-                            <p class="text-muted small">By ${article.author} | ${article.date}</p>
+                            <p class="text-muted small meta"><span>By ${article.author}</span><span>${article.date}</span><span><i class="fa-regular fa-clock"></i> ${mins} min read</span></p>
                             <div class="mt-auto">
                                 <button class="btn btn-primary me-2 preview-btn" data-id="${article.id}">Preview</button>
                                 <a href="article.html?id=${article.id}" class="btn btn-outline-primary">Read More</a>
@@ -217,6 +228,18 @@ $(document).ready(function() {
         $('#articleModal').modal('show');
     });
 
+    // Save / bookmark
+    $(document).on('click', '.save-btn', function(e) {
+        e.preventDefault();
+        const id = parseInt($(this).data('id'));
+        let list = JSON.parse(localStorage.getItem('nb_saved') || '[]');
+        list = list.indexOf(id) === -1 ? list.concat(id) : list.filter(x => x !== id);
+        localStorage.setItem('nb_saved', JSON.stringify(list));
+        const on = list.indexOf(id) !== -1;
+        $(this).toggleClass('on', on).attr('aria-pressed', on).html('<i class="fa-' + (on ? 'solid' : 'regular') + ' fa-bookmark"></i>');
+        $(document).trigger('nb:saved');
+    });
+
     // Scroll to top
     $(window).scroll(function() {
         if ($(this).scrollTop() > 100) {
@@ -241,7 +264,7 @@ $(document).ready(function() {
         loadArticles();
 
         // Update SEO meta tags for category page
-        const categoryUrl = `https://newsblogs.com/category.html?cat=${category}`;
+        const categoryUrl = `https://news-blogs-eta.vercel.app/category.html?cat=${category}`;
         const categoryTitle = `${categoryName} Articles - News & Blogs`;
         const categoryDescription = `Explore the latest ${categoryName.toLowerCase()} articles on News & Blogs. Stay updated with technology, sports, health, and travel news.`;
         const categoryKeywords = `${categoryName.toLowerCase()}, news, blogs, articles, ${categoryName.toLowerCase()} news`;
@@ -281,7 +304,7 @@ $(document).ready(function() {
             $('#article-tags').html(tagsHtml);
 
             // Update SEO meta tags dynamically
-            const articleUrl = `https://newsblogs.com/article.html?id=${articleId}`;
+            const articleUrl = `https://news-blogs-eta.vercel.app/article.html?id=${articleId}`;
             const articleTitle = `${article.title} - News & Blogs`;
             const articleDescription = article.excerpt;
             const articleKeywords = article.tags ? article.tags.join(', ') + ', news, blogs' : 'news, blogs';
@@ -349,9 +372,9 @@ $(document).ready(function() {
         articleComments.forEach(comment => {
             $('#comments').append(`
                 <div class="comment">
-                    <div class="comment-author">${comment.name}</div>
-                    <div class="comment-date">${comment.date}</div>
-                    <div class="comment-text">${comment.text}</div>
+                    <div class="comment-author">${esc(comment.name)}</div>
+                    <div class="comment-date">${esc(comment.date)}</div>
+                    <div class="comment-text">${esc(comment.text)}</div>
                 </div>
             `);
         });
