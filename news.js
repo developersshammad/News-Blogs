@@ -78,3 +78,6 @@ $(function () {
     $('.rv,.nb-related,.nb-footer .col-md-5,.nb-footer .col-md-3,.nb-footer .col-md-4').addClass('rv').each(function () { io.observe(this); });
   }
 });
+
+/* image fallback */
+document.addEventListener('error',function(e){var t=e.target;if(t&&t.tagName==='IMG'&&!t.dataset.fb){t.dataset.fb='1';t.src='img/fallback.svg';}},true);
